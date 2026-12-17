@@ -3,42 +3,37 @@ name: Weibo Check-in
 on:
   workflow_dispatch:
   schedule:
+    # UTC 22:00, 06:00 the following day in Shanghai.
     - cron: "0 22 * * *"
 
 permissions:
   contents: read
 
+concurrency:
+  group: weibo-checkin
+  cancel-in-progress: false
+
 jobs:
   checkin:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
           python-version: "3.13"
 
-      - name: Install uv
-        run: python -m pip install --upgrade pip uv
-
       - name: Install dependencies
-        run: uv sync
-
-      - name: Create cookie config
-        env:
-          WEIBO_COOKIES: ${{ secrets.WEIBO_COOKIES }}
-        run: |
-          if [ -z "${WEIBO_COOKIES}" ]; then
-            echo "::error::Missing WEIBO_COOKIES repository secret"
-            exit 1
-          fi
-          printf '%s' "${WEIBO_COOKIES}" > cookies.txt
+        run: python -m pip install --disable-pip-version-check .
 
       - name: Run check-in
         env:
+          WEIBO_COOKIES: ${{ secrets.WEIBO_COOKIES }}
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
@@ -48,4 +43,15 @@ jobs:
           SMTP_TO: ${{ secrets.SMTP_TO }}
           SMTP_USE_TLS: ${{ secrets.SMTP_USE_TLS }}
           NOTIFY_TITLE_PREFIX: ${{ secrets.NOTIFY_TITLE_PREFIX }}
-        run: uv run python -m weibo_auto_signin.cli --config cookies.txt
+        run: |
+          set -euo pipefail
+          if [[ -z "${WEIBO_COOKIES//[[:space:]]/}" ]]; then
+            echo "::error::Set WEIBO_COOKIES in your own repository's Actions secrets."
+            exit 1
+          fi
+          umask 077
+          config="$(mktemp "$RUNNER_TEMP/weibo.XXXXXXXX")"
+          trap 'rm -f -- "$config"' EXIT
+          printf '%s\n' "$WEIBO_COOKIES" > "$config"
+          unset WEIBO_COOKIES
+          python -m weibo_auto_signin.cli --config "$config" --summary-only --strict

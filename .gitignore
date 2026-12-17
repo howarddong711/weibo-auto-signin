@@ -5,6 +5,14 @@
 .DS_Store
 __pycache__/
 .pytest_cache/
+*.pyc
 logs/
+*.log
 cookies.txt
+cookies-*.txt
 data/
+dist/
+*.pem
+*.key
+*.db
+*.sqlite*

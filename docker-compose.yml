@@ -1,10 +1,21 @@
 services:
   weibo-checkin:
     build: .
-    container_name: weibo-checkin
     restart: unless-stopped
-    env_file:
-      - .env
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      RUN_AT: ${RUN_AT:-06:00}
+      RUN_ON_START: ${RUN_ON_START:-false}
+      SUMMARY_ONLY: ${SUMMARY_ONLY:-false}
+      PUSHPLUS_TOKEN: ${PUSHPLUS_TOKEN:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_TO: ${SMTP_TO:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      NOTIFY_TITLE_PREFIX: ${NOTIFY_TITLE_PREFIX:-}
     volumes:
-      - ./data:/app/data
+      - ./data:/app/data:ro
       - ./logs:/app/logs

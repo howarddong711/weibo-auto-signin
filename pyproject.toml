@@ -9,7 +9,11 @@ description = "Self-hosted Weibo super-topic check-in runner"
 readme = "README.md"
 requires-python = ">=3.13"
 authors = [{ name = "Open Source Contributors" }]
-dependencies = ["requests>=2.32.0"]
+dependencies = ["requests>=2.32.0", "tzdata>=2025.2; sys_platform == 'win32'"]
+
+[project.urls]
+Homepage = "https://weibo.breathai.shop/"
+Repository = "https://github.com/howarddong711/weibo-auto-signin"
 
 [project.scripts]
 weibo-auto-signin = "weibo_auto_signin.cli:main"

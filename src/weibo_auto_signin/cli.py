@@ -63,13 +63,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 def checkin_main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Weibo super-topic auto check-in")
     parser.add_argument("--config", default="cookies.txt")
+    parser.add_argument("--summary-only", action="store_true", help="Hide account names, topics and provider responses in logs")
+    parser.add_argument("--strict", action="store_true", help="Return non-zero if any account fails")
     args = parser.parse_args(argv)
 
     logger = configure_logger(Path("logs"))
     try:
         accounts = load_accounts_config(args.config)
     except (OSError, ValueError) as exc:
-        logger.error("Failed to load config %s: %s", args.config, exc)
+        if args.summary_only:
+            logger.error("Account configuration is missing or invalid")
+        else:
+            logger.error("Failed to load config %s: %s", args.config, exc)
         return 1
 
     logger.info("Loaded %s account(s), starting check-in", len(accounts))
@@ -85,10 +90,13 @@ def checkin_main(argv: Sequence[str] | None = None) -> int:
             result.message,
         )
 
-    results = run_accounts_checkin(accounts, on_topic_result=log_topic_progress)
+    results = run_accounts_checkin(
+        accounts, on_topic_result=None if args.summary_only else log_topic_progress
+    )
 
-    for line in build_summary_lines(results):
-        logger.info(line)
+    if not args.summary_only:
+        for line in build_summary_lines(results):
+            logger.info(line)
 
     success_count = sum(1 for result in results if result.ok)
     logger.info(
@@ -96,7 +104,9 @@ def checkin_main(argv: Sequence[str] | None = None) -> int:
         success_count,
         len(results) - success_count,
     )
-    send_notifications(results, logger=logger)
+    send_notifications(results, logger=None if args.summary_only else logger)
+    if args.strict and success_count != len(accounts):
+        return 1
     return 0 if success_count else 1
 
 
